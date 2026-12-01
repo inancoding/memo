@@ -141,7 +141,7 @@ onMounted(async () => {
   // 开机自启恢复上次未关闭的便签窗口
   unlistenRestoreNotes = await listen<string[]>('request-restore-notes', async (event) => {
     for (const id of event.payload) {
-      await openNoteWindow(id)
+      await openNoteWindow(id, true)
     }
   })
   document.addEventListener('keydown', handleGlobalKeydown)

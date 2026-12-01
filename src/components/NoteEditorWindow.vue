@@ -20,7 +20,10 @@ const { t } = useI18n()
 const appWindow = getCurrentWindow()
 
 // 独立便签窗口：便签 id 写在启动 URL 里，自己加载、自己显示、关掉即销毁
-const urlNoteId = new URLSearchParams(window.location.search).get('note')
+const urlParams = new URLSearchParams(window.location.search)
+const urlNoteId = urlParams.get('note')
+// 仅启动恢复（autostart / 手动启动还原桌面便签）才还原贴边收起态；用户主动打开一律展开
+const isRestoreLaunch = urlParams.get('restore') === '1'
 
 const note = ref<Note | null>(null)
 const isFocused = ref(false)
@@ -75,10 +78,31 @@ watch(edgeHideEnabled, async (on) => {
   if (on) return
   cancelRehide()
   suppressAutoHide = false
-  if (isHidden.value) await revealFromEdge()
+  // 先清吸附边再唤回：revealFromEdge 会按当前吸附边落库，避免两条写入竞争
   snappedEdge.value = null
+  if (isHidden.value) await revealFromEdge()
+  persistEdgeState(null, false)
   await appWindow.setAlwaysOnTop(isPinned.value)
 })
+
+// 存档的吸附边只认三边；历史/未知值一律视为未吸附
+function savedSnapEdge(v: Note['stickyEdge']): SnapEdge | null {
+  return v === 'left' || v === 'right' || v === 'top' ? v : null
+}
+
+// 持久化贴边状态：空串约定为「脱离吸附」，后端把空串写成 NULL。
+// 串行排队，避免收起 / 唤回连续触发时两条写库请求乱序。
+let edgeSaveChain: Promise<void> = Promise.resolve()
+function persistEdgeState(edge: SnapEdge | null, hidden: boolean) {
+  if (!note.value) return
+  const request = { id: note.value.id, stickyEdge: edge ?? '', isHidden: hidden }
+  edgeSaveChain = edgeSaveChain
+    .catch(() => {})
+    .then(async () => {
+      await invoke('update_note', { request })
+    })
+    .catch(console.error)
+}
 
 async function readGeometry() {
   const monitor = await currentMonitor()
@@ -220,6 +244,8 @@ async function hideToEdge(edge: SnapEdge) {
   ry = Math.min(Math.max(ry, mTop - borderY), mBottom - g.size.height + borderY)
   revealedPos = { x: Math.round(rx), y: Math.round(ry) }
   await appWindow.setAlwaysOnTop(true)
+  // 动画开始前就落库，关机/强杀打断动画也能在下次启动还原
+  persistEdgeState(edge, true)
   animateWindow(pos.x, pos.y, target.x, target.y, () => {
     isHidden.value = true
   })
@@ -231,6 +257,7 @@ async function revealFromEdge() {
   const target = revealedPos
   isHidden.value = false
   suppressAutoHide = true
+  persistEdgeState(snappedEdge.value, false)
   animateWindow(pos.x, pos.y, target.x, target.y)
 }
 
@@ -242,6 +269,7 @@ async function evaluateSnap() {
     await hideToEdge(edge)
   } else if (snappedEdge.value) {
     snappedEdge.value = null
+    persistEdgeState(null, false)
     await appWindow.setAlwaysOnTop(isPinned.value)
   }
 }
@@ -306,6 +334,7 @@ function scheduleRehide() {
     } else {
       snappedEdge.value = null
       suppressAutoHide = false
+      persistEdgeState(null, false)
       await appWindow.setAlwaysOnTop(isPinned.value)
     }
   }, REHIDE_DELAY)
@@ -483,12 +512,40 @@ async function loadNote() {
       }
       // 打开便签是用户主动要看它：这次位置恢复触发的 moved 事件不能再把它收进边缘，
       // 等用户真的拖动标题栏时再恢复贴边收起（startDragging 会清掉这个抑制标记）。
+      suppressAutoHide = true
       isHidden.value = false
       snappedEdge.value = null
-      suppressAutoHide = true
-      // 恢复置顶状态，与主窗口列表保持一致
+
+      // 贴边状态还原：只有启动恢复才回到收起态；手动打开保持展开，存档留给下次启动。
+      // 收起位在 show 之前直接定位好，避免先展开再滑走。
+      const savedEdge = savedSnapEdge(note.value.stickyEdge)
+      if (!edgeHideEnabled.value) {
+        if (savedEdge || note.value.isHidden) persistEdgeState(null, false)
+      } else if (isRestoreLaunch && savedEdge) {
+        const detected = await detectSnapEdge()
+        if (detected) {
+          snappedEdge.value = detected
+          if (note.value.isHidden && revealedPos) {
+            const target = await hiddenTarget(detected)
+            if (target) {
+              await appWindow.setPosition(new PhysicalPosition(target.x, target.y))
+              isHidden.value = true
+            }
+          }
+          if (!isHidden.value && (note.value.isHidden || detected !== savedEdge)) {
+            persistEdgeState(detected, false)
+          }
+        } else {
+          // 显示器布局变化导致存档的贴边位置失效，清掉避免下次继续误收起
+          persistEdgeState(null, false)
+        }
+      } else if (isRestoreLaunch && note.value.isHidden) {
+        persistEdgeState(null, false)
+      }
+
+      // 恢复置顶状态，与主窗口列表保持一致；收起态保持置顶让窄条可见
       isPinned.value = note.value.isPinned
-      await appWindow.setAlwaysOnTop(isPinned.value)
+      await appWindow.setAlwaysOnTop(isPinned.value || isHidden.value)
       await updateWindowTitle()
     }
   } catch (e) {

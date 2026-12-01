@@ -14,7 +14,8 @@ export function noteIdFromLabel(label: string): string | null {
 
 // 每条便签一个独立窗口；已经开着就聚焦，不重复创建。
 // 窗口先建成不可见，由编辑器前端恢复好大小位置后再自己显示，避免打开瞬间跳一下。
-export async function openNoteWindow(noteId: string): Promise<void> {
+// restoring 仅用于启动恢复：允许编辑器还原上次的贴边收起态；用户主动打开一律展开。
+export async function openNoteWindow(noteId: string, restoring = false): Promise<void> {
   const label = noteWindowLabel(noteId)
   const existing = (await getAllWindows()).find((w) => w.label === label)
   if (existing) {
@@ -23,7 +24,7 @@ export async function openNoteWindow(noteId: string): Promise<void> {
   }
 
   const win = new WebviewWindow(label, {
-    url: `editor.html?note=${noteId}`,
+    url: `editor.html?note=${noteId}${restoring ? '&restore=1' : ''}`,
     title: 'Memo Editor',
     width: 400,
     height: 450,

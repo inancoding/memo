@@ -216,7 +216,15 @@ impl Database {
         if let Some(v) = width { updates.push("width = ?"); params_vec.push(Box::new(v)); }
         if let Some(v) = height { updates.push("height = ?"); params_vec.push(Box::new(v)); }
         if let Some(v) = is_pinned { updates.push("is_pinned = ?"); params_vec.push(Box::new(if v { 1 } else { 0 })); }
-        if let Some(v) = sticky_edge { updates.push("sticky_edge = ?"); params_vec.push(Box::new(v.to_string())); }
+        // 空串约定为「脱离吸附」，写成 NULL；否则前端无法用 Option 表达"清空"（None 表示不更新）
+        if let Some(v) = sticky_edge {
+            if v.is_empty() {
+                updates.push("sticky_edge = NULL");
+            } else {
+                updates.push("sticky_edge = ?");
+                params_vec.push(Box::new(v.to_string()));
+            }
+        }
         if let Some(v) = is_hidden { updates.push("is_hidden = ?"); params_vec.push(Box::new(if v { 1 } else { 0 })); }
 
         updates.push("updated_at = ?");
