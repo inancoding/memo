@@ -10,6 +10,9 @@ export type NoteColor =
 
 export type EdgeDirection = 'top' | 'bottom' | 'left' | 'right'
 
+// auto 为默认材质：Win10 / Win11 统一用亚克力；可选值只有 none/acrylic/mica
+export type WindowMaterial = 'auto' | 'none' | 'acrylic' | 'mica'
+
 export interface Note {
   id: string
   title: string
@@ -30,11 +33,13 @@ export interface Note {
 export interface AppSettings {
   launchAtStartup: boolean
   edgeHide: boolean
+  windowMaterial: WindowMaterial
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   launchAtStartup: true,
   edgeHide: false,
+  windowMaterial: 'auto',
 }
 
 export const NOTE_COLORS: Record<NoteColor, { light: string; dark: string; text: string; darkText: string }> = {

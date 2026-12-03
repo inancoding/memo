@@ -7,9 +7,11 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { useSettingsStore } from '@/stores/settings'
 import { useTheme } from '@/composables/useTheme'
 import { useI18n } from '@/composables/useI18n'
-import { IS_LINUX } from '@/composables/usePlatform'
+import { IS_LINUX, IS_WINDOWS } from '@/composables/usePlatform'
+import { appliedMaterial, micaSupported } from '@/composables/useWindowMaterial'
 import type { ThemeMode } from '@/composables/useTheme'
 import type { LangMode } from '@/i18n/messages'
+import type { WindowMaterial } from '@/types'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -80,6 +82,15 @@ const edgeHide = computed({
   get: () => settings.settings.edgeHide,
   set: (v: boolean) => settings.updateSettings({ edgeHide: v }),
 })
+
+// 保存的是 auto 时回显实际生效的材质（auto 在运行期解析为云母或亚克力）
+const windowMaterial = computed<Exclude<WindowMaterial, 'auto'>>({
+  get: () => {
+    const v = settings.settings.windowMaterial
+    return v === 'auto' ? appliedMaterial.value : v
+  },
+  set: (v: Exclude<WindowMaterial, 'auto'>) => settings.updateSettings({ windowMaterial: v }),
+})
 </script>
 
 <template>
@@ -121,6 +132,14 @@ const edgeHide = computed({
               <n-radio-button value="light" :label="t('theme.light')" />
               <n-radio-button value="dark" :label="t('theme.dark')" />
               <n-radio-button value="system" :label="t('theme.system')" />
+            </n-radio-group>
+          </div>
+          <div v-if="IS_WINDOWS" class="flex items-center justify-between">
+            <span class="text-sm">{{ t('settings.windowMaterial') }}</span>
+            <n-radio-group v-model:value="windowMaterial" name="windowMaterial" size="small">
+              <n-radio-button value="none" :label="t('material.none')" />
+              <n-radio-button value="acrylic" :label="t('material.acrylic')" :title="t('material.acrylicTip')" />
+              <n-radio-button value="mica" :label="t('material.mica')" :disabled="!micaSupported" />
             </n-radio-group>
           </div>
         </div>

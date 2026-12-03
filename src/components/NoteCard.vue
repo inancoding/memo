@@ -24,8 +24,10 @@ const { formatTime } = useNote(() => props.note)
 
 const colorStyle = computed(() => {
   const c = NOTE_COLORS[resolveNoteColor(props.note.color)]
+  const bg = isDark.value ? c.dark : c.light
   return {
-    background: isDark.value ? c.dark : c.light,
+    '--note-bg': bg,
+    background: bg,
     color: isDark.value ? c.darkText : c.text,
   }
 })
@@ -47,7 +49,7 @@ const timeAgo = computed(() => formatTime(props.note.updatedAt))
 
 <template>
   <div
-    class="relative rounded-xl p-4 cursor-pointer flex flex-col gap-2 border border-black/5 dark:border-white/10 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] group"
+    class="note-card relative rounded-xl p-4 cursor-pointer flex flex-col gap-2 border border-black/5 dark:border-white/10 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] group"
     :style="colorStyle"
     @click="emit('click', note)"
   >

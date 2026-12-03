@@ -3,6 +3,35 @@
 > 本文件是 Release 发布说明的唯一来源：`.github/workflows/build.yml` 的 `release` 作业会抽取最上面一节（第一个 `## ` 到下一个 `## ` 之前）作为 GitHub Release 正文。
 > 发版时请先在这里写好「本次更新升级内容」和「最低支持系统」，再打 `v*` 标签。
 
+## v1.2.0 · 2026-12-03
+
+### ✨ 本次更新升级内容
+
+本版为主窗口带来了毛玻璃材质，并新增对应的外观设置。
+
+- 🧊 **窗口材质**：设置-通用新增「窗口材质」，可选 关闭 / 亚克力 / 云母。Windows 10 与 Windows 11 默认亚克力——与开始菜单同款的实时模糊，透出身后桌面；云母为 Windows 11 原生材质（仅呈现壁纸晕染、不模糊桌面），Windows 10 上不可选。Windows 10 上拖动或缩放窗口时亚克力可能轻微掉帧，设置项内已加提示。
+- 🪟 **材质下的一体化外观**：材质开启时标题栏与正文共用同一层半透明底色，透明度完全一致；窗口圆角改由系统 DWM 裁剪（Windows 11），修复材质模式下四角为直角、以及打开设置弹窗时主界面四角出现暗角的问题。
+- 🗂️ **便签卡片毛玻璃**：材质开启时便签卡片同步改为玻璃质感——亚克力下透出模糊桌面，云母下通过压深底色与描边阴影保持与背景的清晰分界。
+- 📐 **默认窗口尺寸**：主窗口默认宽度调整为「屏幕宽度的 20%，限制在 360–480 像素」，高度 600 不变；保存过窗口大小位置的用户不受影响。
+
+### 💻 最低支持系统
+
+| 安装包 | 适用系统 | 最低版本 | 依赖与说明 |
+|--------|----------|----------|-----------|
+| `Memo_1.2.0_x64-setup.exe` | Windows | **Windows 10 build 1809 及以上**（含 Windows 11） | 需 WebView2 Runtime（Win10 1803+ 随系统更新预装，Win11 自带）；安装器为 perMachine，需要管理员权限，界面语言简体中文 / English |
+| `Memo_1.2.0_amd64.deb` | Debian / Ubuntu 系 | **Ubuntu 22.04、Debian 12 及以上** | 依赖 `libwebkit2gtk-4.1-0`、`libgtk-3-0`、`libayatana-appindicator3-1`；已在 Ubuntu 24.04 与 26.04 核对依赖可解析（`libgtk-3-0` 由 `libgtk-3-0t64` 提供）。Deepin / UOS / Kylin 若只带 WebKitGTK 4.0 则装不上 |
+| `Memo-1.2.0-1.x86_64.rpm` | Fedora / RHEL / openSUSE 系 | **Fedora 38 及以上**（RHEL 9 系需系统自带 `webkit2gtk4.1`） | 依赖 `libwebkit2gtk-4.1.so.0`、`libgtk-3.so.0`、`libayatana-appindicator-gtk3`；已在 Fedora 45 核对由 `webkit2gtk4.1`、`gtk3`、`libayatana-appindicator-gtk3` 提供 |
+
+Linux 补充说明：
+
+- 🖥️ 桌面环境：KDE / XFCE 托盘直接可用；**GNOME（Ubuntu 默认桌面）需要安装 AppIndicator 扩展**才能看到托盘图标。
+- 🖱️ 托盘交互：Linux 下左键点击图标会弹出菜单（appindicator 的限制），从菜单里选「打开Memo」；Windows 左键直接打开主窗口。
+- 🧊 Linux 无毛玻璃主题，颜色栏从第一个实色（经典黄）开始，且不提供边缘自动隐藏，原因见 v1.0.2 说明。
+- 🔲 窗口形状：Linux 下不绘制客户端圆角，主窗口与便签为直角矩形，若桌面环境开启全局圆角则由系统切角。
+- 🗂️ 数据文件位置：Windows `%APPDATA%\com.memo.app\memo.db`，Linux `~/.local/share/com.memo.app/memo.db`；便签窗口恢复状态在同目录 `desktop_state.json`。目前是**明文 SQLite**，同一登录账户下的进程可直接读取。
+
+---
+
 ## v1.1.6 · 2026-12-01
 
 ### ✨ 本次更新升级内容

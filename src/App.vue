@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { darkTheme } from 'naive-ui'
 import type { GlobalThemeOverrides } from 'naive-ui'
 import { getCurrentWindow, PhysicalPosition } from '@tauri-apps/api/window'
@@ -11,7 +11,9 @@ import { useI18n, waitLanguage } from './composables/useI18n'
 import { searchableText } from './composables/noteText'
 import { DEFAULT_NOTE_COLOR } from './composables/noteColors'
 import { openNoteWindow } from './composables/useNoteWindows'
+import { appliedMaterial, applyWindowMaterial } from './composables/useWindowMaterial'
 import { useNoteStore } from './stores/notes'
+import { useSettingsStore } from './stores/settings'
 import NoteList from './components/NoteList.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
 import WindowResizeHandles from './components/WindowResizeHandles.vue'
@@ -20,6 +22,37 @@ import type { Note } from './types'
 const { isDark, mode, cycleTheme } = useTheme()
 const { t } = useI18n()
 const noteStore = useNoteStore()
+const settings = useSettingsStore()
+
+// 主窗口材质：设置变化（含 auto 解析）与主题切换时重设原生 DWM 背景
+watch(
+  [() => settings.settings.windowMaterial, isDark],
+  () => {
+    applyWindowMaterial(settings.settings.windowMaterial, isDark.value)
+  },
+  { immediate: true },
+)
+
+const materialOn = computed(() => appliedMaterial.value !== 'none')
+
+// 圆角来源二选一：材质关闭时由页面自身圆角裁剪；材质开启时窗口圆角交给 DWM，
+// 并通过 html 类去掉页面圆角，避免页面与 DWM 裁剪不一致露出缝隙。
+// 同时按具体材质挂类，供样式区分云母/亚克力的底色透明度。
+watch(
+  appliedMaterial,
+  (m) => {
+    const root = document.documentElement.classList
+    root.toggle('material-on', m !== 'none')
+    root.toggle('material-mica', m === 'mica')
+    root.toggle('material-acrylic', m === 'acrylic')
+  },
+  { immediate: true },
+)
+if (IS_LINUX) document.documentElement.classList.add('linux-ui')
+
+const rootStyle = computed(() =>
+  IS_LINUX || materialOn.value ? 'overflow: hidden;' : 'border-radius: 10px; overflow: hidden;',
+)
 
 const showSettings = ref(false)
 const appWindow = getCurrentWindow()
@@ -278,7 +311,7 @@ async function handleClose() {
     :theme-overrides="isDark ? darkThemeOverrides : themeOverrides"
     class="h-screen"
   >
-    <div class="h-screen flex flex-col bg-background text-foreground font-ui dark:bg-[#1C1917] dark:text-[#E7E0CC]" :style="IS_LINUX ? 'overflow: hidden;' : 'border-radius: 10px; overflow: hidden;'">
+    <div class="h-screen flex flex-col bg-background text-foreground font-ui dark:bg-[#1C1917] dark:text-[#E7E0CC]" :class="{ 'material-backdrop': materialOn }" :style="rootStyle">
       <!-- Title Bar -->
       <header class="titlebar h-10 flex items-center px-3 gap-2 bg-surface border-b border-border flex-shrink-0 select-none dark:bg-[#292524] dark:border-[#44403C]" @mousedown="startDragging">
         <!-- Drag Region: Logo + Title -->
@@ -391,5 +424,56 @@ async function handleClose() {
   width: 48px !important;
   height: 48px !important;
   z-index: 40 !important;
+}
+
+/* 云母/亚克力生效时页面底色改为半透明，露出原生 DWM 背景。
+   云母是系统级的壁纸薄雾（强模糊+提亮），本身非常淡，叠色必须很薄才看得出；
+   亚克力是实时模糊，自带明显质感，叠色可以稍厚。 */
+html.material-mica .material-backdrop {
+  background-color: rgba(255, 251, 235, 0.2) !important;
+}
+
+html.material-mica.dark .material-backdrop {
+  background-color: rgba(28, 25, 23, 0.3) !important;
+}
+
+html.material-acrylic .material-backdrop {
+  background-color: rgba(255, 251, 235, 0.35) !important;
+}
+
+html.material-acrylic.dark .material-backdrop {
+  background-color: rgba(28, 25, 23, 0.35) !important;
+}
+
+/* 顶部操作栏不再单独叠色，与主体共用同一层半透明底色，透明度保持一致 */
+html.material-mica .material-backdrop .titlebar,
+html.material-acrylic .material-backdrop .titlebar {
+  background-color: transparent !important;
+}
+
+/* 材质开启时便签卡片改为半透明毛玻璃。
+   亚克力：再叠白描边勾勒玻璃边缘；云母：底色是平坦近白，卡片保持较浓色块 + 深描边保证分界 */
+html.material-acrylic .note-card {
+  background: color-mix(in srgb, var(--note-bg) 58%, transparent) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+}
+
+html.material-mica .note-card {
+  background: color-mix(in srgb, var(--note-bg) 92%, #64748B 8%) !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07) !important;
+}
+
+html.material-on.dark .note-card {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html.material-mica.dark .note-card {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* 设置弹窗遮罩是独立的 fixed 层，盖在页面圆角之外会露出四角暗色，单独裁圆角 */
+html:not(.linux-ui):not(.material-on) .n-modal-mask {
+  border-radius: 10px;
 }
 </style>
