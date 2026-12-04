@@ -340,12 +340,18 @@ function scheduleRehide() {
   }, REHIDE_DELAY)
 }
 
+// 鼠标是否在窗口内：编辑时鼠标移出会因 isFocused 抑制收起，
+// 失焦（handleBlur）时靠它判断是否该补一次收起。
+let isPointerOver = false
+
 function handleWindowMouseEnter() {
+  isPointerOver = true
   cancelRehide()
   if (edgeHideEnabled.value && isHidden.value) revealFromEdge()
 }
 
 function handleWindowMouseLeave() {
+  isPointerOver = false
   if (isHidden.value) return
   if (edgeHideEnabled.value) scheduleRehide()
 }
@@ -593,6 +599,8 @@ function handleBlur() {
   isFocused.value = false
   refreshAutoLinks()
   saveContent()
+  // 编辑结束后窗口失焦（点击别处/桌面）：鼠标已不在窗口上，补一次贴边收起
+  if (!isPointerOver) scheduleRehide()
 }
 
 // 输入时实时检测链接（防抖），并保持光标位置
