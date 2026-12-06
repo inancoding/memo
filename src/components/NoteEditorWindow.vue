@@ -44,7 +44,7 @@ let moveTimer: ReturnType<typeof setTimeout> | null = null
 // ===== 边缘自动隐藏（贴近左/右/顶边时滑出屏幕，仅露出窄条） =====
 type SnapEdge = 'left' | 'right' | 'top'
 const TRIGGER_DISTANCE = 24 // 触发吸附的距离（逻辑像素）
-const BAR_SIZE = 10         // 收起后露出的窄条尺寸（逻辑像素）
+const BAR_SIZE = 6          // 收起后露出的窄条尺寸（逻辑像素）
 const ANIM_DURATION = 220   // 动画时长 ms
 const REHIDE_DELAY = 700    // 鼠标离开后重新收起的延迟 ms
 
@@ -70,6 +70,10 @@ function readEdgeHideSetting(): boolean {
   }
 }
 const edgeHideEnabled = ref(readEdgeHideSetting())
+
+// 收起后只留窄条：隐藏全部内容子元素（磨砂色膜保留，窄条与展开态同色）
+const barOnly = computed(() => isHidden.value)
+
 function handleStorageChange(e: StorageEvent) {
   if (e.key === 'memo-settings') edgeHideEnabled.value = readEdgeHideSetting()
 }
@@ -580,6 +584,21 @@ const noteBg = computed(() => {
 const noteTextColor = computed(() => {
   const c = NOTE_COLORS[noteColor.value]
   return isDark.value ? c.darkText : c.text
+})
+
+// 便签窗口统一为纯 CSS 磨砂：颜色作为半透明薄膜叠在 backdrop 模糊上，
+// 聚焦/失焦外观一致；毛玻璃便签不加色膜（背景/边框/文字色由 .is-glass 提供）。
+function tintOf(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 0xff}, ${(n >> 8) & 0xff}, ${n & 0xff}, ${alpha})`
+}
+
+const windowStyle = computed<Record<string, string> | undefined>(() => {
+  if (isGlass.value) return undefined
+  return {
+    background: tintOf(noteBg.value, isDark.value ? 0.8 : 0.85),
+    color: noteTextColor.value,
+  }
 })
 
 const themeOverrides: GlobalThemeOverrides = {
@@ -1195,8 +1214,8 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
   >
     <div
       class="editor-window"
-      :class="{ 'is-glass': isGlass, 'is-linux': IS_LINUX }"
-      :style="isGlass ? undefined : { background: noteBg, color: noteTextColor }"
+      :class="{ 'is-glass': isGlass, 'is-linux': IS_LINUX, 'is-blur': !isGlass, 'is-frosted': barOnly }"
+      :style="windowStyle"
       @mouseenter="handleWindowMouseEnter"
       @mouseleave="handleWindowMouseLeave"
     >
@@ -1205,12 +1224,11 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
         <n-spin size="medium" />
       </div>
 
-      <!-- 收起后露出的把手条，颜色跟随便签配色，便于看见与唤回 -->
+      <!-- 收起后露出的把手条：背景由窗口根节点绘制（色膜或实色），这里只保留定位层 -->
       <div
         v-if="isHidden && snappedEdge"
         class="edge-handle"
         :class="`edge-${snappedEdge}`"
-        :style="{ background: noteBg }"
       />
 
       <!-- 保存失败常驻提示：成功之前不消失，避免用户以为内容已经存下来了 -->
@@ -1309,7 +1327,8 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
         </n-button>
       </div>
     </div>
-    <WindowResizeHandles />
+    <!-- 收起时不挂调整大小把手：它的 6px 边条盖在窗口边缘，会吞掉窄条上的 hover 唤回事件 -->
+    <WindowResizeHandles v-if="!isHidden" />
   </n-config-provider>
 </template>
 
@@ -1332,7 +1351,7 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
   border-radius: 0;
 }
 
-/* 毛玻璃主题（颜色栏第一项） */
+/* 毛玻璃主题（颜色栏第一项）：原来的 CSS 磨砂效果 */
 .editor-window.is-glass {
   background: rgb(255 255 255 / 0.35);
   backdrop-filter: blur(8px);
@@ -1347,6 +1366,13 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
   color: #e5e7eb;
 }
 
+/* 其他配色：便签色薄膜（内联样式）叠在亚克力式的强模糊上：
+   提高不透明度并加大模糊/饱和，避免透出太多背景细节显得"太透" */
+.editor-window.is-blur {
+  backdrop-filter: blur(56px) saturate(1.3);
+  -webkit-backdrop-filter: blur(56px) saturate(1.3);
+}
+
 /* 收起后露出的把手条（不透明，保证可见且可 hover 唤回；颜色由内联样式跟随便签配色） */
 .edge-handle {
   position: absolute;
@@ -1358,7 +1384,7 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
 .edge-handle.edge-right {
   top: 0;
   left: 0;
-  width: 8px;
+  width: 4px;
   height: 100%;
 }
 
@@ -1366,7 +1392,7 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
 .edge-handle.edge-left {
   top: 0;
   right: 0;
-  width: 8px;
+  width: 4px;
   height: 100%;
 }
 
@@ -1375,7 +1401,12 @@ const colorEntries = NOTE_PALETTE.map((key) => [key, NOTE_COLORS[key]] as const)
   bottom: 0;
   left: 0;
   width: 100%;
-  height: 8px;
+  height: 4px;
+}
+
+/* 收起：只留窄条——背景（色膜或实色）由根节点绘制，其余内容子元素全部隐藏 */
+.editor-window.is-frosted > :not(.edge-handle) {
+  visibility: hidden;
 }
 
 /* 保存失败 / 已恢复提示：绝对定位贴在标题栏下方，不改动盒模型以免影响内容位置 */

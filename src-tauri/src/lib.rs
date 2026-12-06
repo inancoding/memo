@@ -187,16 +187,14 @@ pub(crate) fn create_and_open_note(app: &tauri::AppHandle) {
 // Win11 圆角：无边框窗口默认是直角，设置 DWM 的角偏好后系统会把窗口表面（含云母/亚克力背景）
 // 裁剪成圆角；Win10 没有该属性，调用失败即忽略。
 #[cfg(target_os = "windows")]
-fn enable_rounded_corners(window: &tauri::WebviewWindow) {
+fn set_window_corner_preference(window: &tauri::WebviewWindow, preference: u32) {
     use std::ffi::c_void;
     #[link(name = "dwmapi")]
     extern "system" {
         fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: *const c_void, size: u32) -> i32;
     }
     const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
-    const DWMWCP_ROUND: u32 = 2;
     if let Ok(hwnd) = window.hwnd() {
-        let preference: u32 = DWMWCP_ROUND;
         unsafe {
             let _ = DwmSetWindowAttribute(
                 hwnd.0 as isize,
@@ -206,6 +204,11 @@ fn enable_rounded_corners(window: &tauri::WebviewWindow) {
             );
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+fn enable_rounded_corners(window: &tauri::WebviewWindow) {
+    set_window_corner_preference(window, 2); // DWMWCP_ROUND
 }
 
 #[tauri::command]
