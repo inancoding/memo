@@ -3,6 +3,34 @@
 > 本文件是 Release 发布说明的唯一来源：`.github/workflows/build.yml` 的 `release` 作业会抽取最上面一节（第一个 `## ` 到下一个 `## ` 之前）作为 GitHub Release 正文。
 > 发版时请先在这里写好「本次更新升级内容」和「最低支持系统」，再打 `v*` 标签。
 
+## v1.2.3 · 2026-12-08
+
+### ✨ 本次更新升级内容
+
+本版修复了窗口拖动「不跟手」的问题，功能界面不变。
+
+- 🖱️ **修复高缩放屏幕拖动不跟手**：在显示缩放为 125% / 150% 的屏幕上（笔记本常见），拖动窗口时窗口只以光标 80% / 67% 的速度移动、越拖越落后。现在位移会按屏幕缩放正确换算成物理像素，窗口始终跟手。
+- ⚡ **低配机器拖动更流畅**：拖动时同一时刻只保留一次窗口移动请求，光标最新位置覆盖排队中的旧位置；四核八线程等性能较低的机器上也不会因请求积压而越拖越滞后。
+- 🖥️ **跨多显示器拖动不跳变**：在不同缩放比例的多显示器之间拖动时，以当前位置重设基准，不会出现跳变。
+
+### 💻 最低支持系统
+
+| 安装包 | 适用系统 | 最低版本 | 依赖与说明 |
+|--------|----------|----------|-----------|
+| `Memo_1.2.3_x64-setup.exe` | Windows | **Windows 10 build 1809 及以上**（含 Windows 11） | 需 WebView2 Runtime（Win10 1803+ 随系统更新预装，Win11 自带）；安装器为 perMachine，需要管理员权限，界面语言简体中文 / English |
+| `Memo_1.2.3_amd64.deb` | Debian / Ubuntu 系 | **Ubuntu 22.04、Debian 12 及以上** | 依赖 `libwebkit2gtk-4.1-0`、`libgtk-3-0`、`libayatana-appindicator3-1`；已在 Ubuntu 24.04 与 26.04 核对依赖可解析（`libgtk-3-0` 由 `libgtk-3-0t64` 提供）。Deepin / UOS / Kylin 若只带 WebKitGTK 4.0 则装不上 |
+| `Memo-1.2.3-1.x86_64.rpm` | Fedora / RHEL / openSUSE 系 | **Fedora 38 及以上**（RHEL 9 系需系统自带 `webkit2gtk4.1`） | 依赖 `libwebkit2gtk4.1.so.0`、`libgtk-3.so.0`、`libayatana-appindicator-gtk3`；已在 Fedora 45 核对由 `webkit2gtk4.1`、`gtk3`、`libayatana-appindicator-gtk3` 提供 |
+
+Linux 补充说明：
+
+- 🖥️ 桌面环境：KDE / XFCE 托盘直接可用；**GNOME（Ubuntu 默认桌面）需要安装 AppIndicator 扩展**才能看到托盘图标。
+- 🖱️ 托盘交互：Linux 下左键点击图标会弹出菜单（appindicator 的限制），从菜单里选「打开Memo」；Windows 左键直接打开主窗口。
+- 🧊 Linux 无毛玻璃主题，颜色栏从第一个实色（经典黄）开始，且不提供边缘自动隐藏，原因见 v1.0.2 说明。
+- 🔲 窗口形状：Linux 下不绘制客户端圆角，主窗口与便签为直角矩形，若桌面环境开启全局圆角则由系统切角。
+- 🗂️ 数据文件位置：Windows `%APPDATA%\com.memo.app\memo.db`，Linux `~/.local/share/com.memo.app/memo.db`；便签窗口恢复状态在同目录 `desktop_state.json`。目前是**明文 SQLite**，同一登录账户下的进程可直接读取。
+
+---
+
 ## v1.2.2 · 2026-12-06
 
 ### ✨ 本次更新升级内容

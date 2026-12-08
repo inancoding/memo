@@ -282,8 +282,13 @@ async function evaluateSnap() {
 let isDragging = false
 let dragStartX = 0
 let dragStartY = 0
+let dragDpr = 1
 let windowStartX = 0
 let windowStartY = 0
+let lastX = 0
+let lastY = 0
+let pendingMove: { x: number; y: number } | null = null
+let moveInFlight = false
 
 // 用户主动拖动标题栏时解除停靠抑制，使其可重新吸附或脱离边缘
 async function handleDragStart(e: MouseEvent) {
@@ -297,12 +302,13 @@ async function handleDragStart(e: MouseEvent) {
   suppressAutoHide = false
   cancelRehide()
 
-  isDragging = true
+  const pos = await appWindow.outerPosition()
+  windowStartX = lastX = pos.x
+  windowStartY = lastY = pos.y
   dragStartX = e.screenX
   dragStartY = e.screenY
-  const pos = await appWindow.outerPosition()
-  windowStartX = pos.x
-  windowStartY = pos.y
+  dragDpr = window.devicePixelRatio
+  isDragging = true
 
   document.addEventListener('mousemove', onDragMove)
   document.addEventListener('mouseup', onDragEnd)
@@ -310,9 +316,42 @@ async function handleDragStart(e: MouseEvent) {
 
 function onDragMove(e: MouseEvent) {
   if (!isDragging) return
-  const dx = e.screenX - dragStartX
-  const dy = e.screenY - dragStartY
-  appWindow.setPosition(new PhysicalPosition(windowStartX + dx, windowStartY + dy))
+  const dpr = window.devicePixelRatio
+  if (dpr !== dragDpr) {
+    // 拖到不同缩放的显示器：以当前光标和窗口位置为新基准，避免跳变
+    dragDpr = dpr
+    dragStartX = e.screenX
+    dragStartY = e.screenY
+    windowStartX = lastX
+    windowStartY = lastY
+  }
+  // screenX/Y 是 CSS 像素，窗口位置是物理像素，需乘缩放比换算
+  requestMove(
+    Math.round(windowStartX + (e.screenX - dragStartX) * dpr),
+    Math.round(windowStartY + (e.screenY - dragStartY) * dpr),
+  )
+}
+
+// 同一时刻只允许一个 setPosition 在途，最新目标覆盖未发送的中间位置；
+// 否则慢机器上 IPC 排队会让窗口越拖越落后于光标
+function requestMove(x: number, y: number) {
+  lastX = x
+  lastY = y
+  pendingMove = { x, y }
+  if (moveInFlight) return
+  moveInFlight = true
+  void (async () => {
+    while (pendingMove) {
+      const next = pendingMove
+      pendingMove = null
+      try {
+        await appWindow.setPosition(new PhysicalPosition(next.x, next.y))
+      } catch {
+        // 拖动中窗口被销毁（如快捷键关闭）时忽略
+      }
+    }
+    moveInFlight = false
+  })()
 }
 
 function onDragEnd() {
